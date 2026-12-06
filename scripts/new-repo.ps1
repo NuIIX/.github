@@ -197,11 +197,13 @@ if (-not $SkipClone) {
             $files = Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.git\\' -and $_.Extension -in @('.md','.toml','.yaml','.yml','.json','.txt','.dart','.py','.cpp','.hpp','.h','') }
             foreach ($f in $files) {
                 $raw = [System.IO.File]::ReadAllText($f.FullName)
-                $updated = $raw.Replace("<PROJECT_NAME>", $Name).Replace("<PACKAGE_NAME>", $pkgSlug)
+                $updated = $raw.Replace("<PROJECT_NAME>", $Name).Replace("<PACKAGE_NAME>", $pkgSlug).Replace("project_pkg", $pkgSlug).Replace("project_app", $pkgSlug).Replace("project_core", $pkgSlug)
                 if ($updated -ne $raw) {
                     [System.IO.File]::WriteAllText($f.FullName, $updated, [System.Text.UTF8Encoding]::new($false))
                 }
             }
+            if (Test-Path "src/project_pkg") { Rename-Item "src/project_pkg" $pkgSlug }
+            if (Test-Path "include/project_core") { Rename-Item "include/project_core" $pkgSlug }
             $status = & git status --porcelain
             if ($status) {
                 & git add -A
