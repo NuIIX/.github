@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Creates and bootstraps a new GitHub repository from a NuIIX stack template.
 
@@ -111,6 +111,21 @@ Invoke-GitHubApi -Method "PATCH" -Path "/repos/$Owner/$Name" -Headers $headers -
     delete_branch_on_merge = $true
     has_wiki               = $false
 } | Out-Null
+
+try {
+    Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/actions/permissions/workflow" -Headers $headers -Body @{
+        default_workflow_permissions     = "read"
+        can_approve_pull_request_reviews = $true
+    } | Out-Null
+} catch {
+    Write-Warning "Could not update Actions workflow PR permission: $($_.Exception.Message)"
+}
+try {
+    Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/actions/permissions/workflow" -Headers $headers -Body @{
+        default_workflow_permissions     = "read"
+        can_approve_pull_request_reviews = $true
+    } | Out-Null
+} catch { }
 
 Write-Host "[4/6] Syncing canonical labels and pruning defaults..."
 $defaultJunk = @("bug", "documentation", "duplicate", "enhancement", "good first issue", "help wanted", "invalid", "question", "wontfix")
