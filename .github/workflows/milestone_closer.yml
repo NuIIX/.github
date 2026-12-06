@@ -1,0 +1,39 @@
+name: Reusable Auto Close Completed Milestones
+
+on:
+  workflow_call:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  close-milestone-if-completed:
+    name: "Close Milestone If 100% Completed"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect and close completed milestones
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const openMilestones = await github.rest.issues.listMilestones({
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            });
+
+            for (const ms of openMilestones.data) {
+              if (ms.open_issues === 0 && ms.closed_issues > 0) {
+                console.log(`Milestone #${ms.number} '${ms.title}' has 0 open issues and ${ms.closed_issues} closed. Closing.`);
+                await github.rest.issues.updateMilestone({
+                  owner,
+                  repo,
+                  milestone_number: ms.number,
+                  state: 'closed',
+                });
+              } else {
+                console.log(`Milestone #${ms.number} '${ms.title}': ${ms.open_issues} open, ${ms.closed_issues} closed. Leaving open.`);
+              }
+            }

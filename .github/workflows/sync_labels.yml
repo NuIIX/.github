@@ -1,0 +1,98 @@
+name: Reusable Canonical Label Sync
+
+on:
+  workflow_call:
+    inputs:
+      labels_file:
+        description: "Path to labels YAML file in caller repository"
+        type: string
+        default: ".github/labels.yml"
+      prune_defaults:
+        description: "Delete default GitHub starter labels (bug, enhancement, etc.)"
+        type: boolean
+        default: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  sync-labels:
+    name: "Sync Canonical Labels"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Synchronize labels via GitHub REST API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS_FILE: ${{ inputs.labels_file }}
+          PRUNE_DEFAULTS: ${{ inputs.prune_defaults }}
+        run: |
+          ruby -ryaml -rjson -e '
+            data = YAML.safe_load(File.read(ENV.fetch("LABELS_FILE")))
+            File.write("/tmp/labels.json", JSON.generate(data))
+          '
+          python3 - <<'EOF'
+          import json
+          import os
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          prune = os.environ.get("PRUNE_DEFAULTS", "true").lower() == "true"
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "NuIIX-Label-Sync",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+
+          def api(method: str, path: str, body: dict | None = None) -> tuple[int, object]:
+              url = f"https://api.github.com/repos/{repo}{path}"
+              data = json.dumps(body).encode() if body is not None else None
+              req = urllib.request.Request(url, data=data, headers=headers, method=method)
+              if data is not None:
+                  req.add_header("Content-Type", "application/json")
+              try:
+                  with urllib.request.urlopen(req) as resp:
+                      raw = resp.read().decode()
+                      return resp.status, json.loads(raw) if raw else None
+              except urllib.error.HTTPError as exc:
+                  return exc.code, exc.read().decode()
+
+          with open("/tmp/labels.json", encoding="utf-8") as f:
+              desired = json.load(f)
+
+          _, existing_list = api("GET", "/labels?per_page=100")
+          existing = {item["name"]: item for item in existing_list}
+
+          for lbl in desired:
+              name = lbl["name"]
+              payload = {
+                  "name": name,
+                  "color": str(lbl["color"]).lstrip("#"),
+                  "description": lbl.get("description", ""),
+              }
+              encoded = urllib.parse.quote(name, safe="")
+              if name in existing:
+                  code, res = api("PATCH", f"/labels/{encoded}", payload)
+                  print(f"Updated label '{name}' -> HTTP {code}")
+              else:
+                  code, res = api("POST", "/labels", payload)
+                  print(f"Created label '{name}' -> HTTP {code}")
+
+          if prune:
+              default_junk = [
+                  "bug", "documentation", "duplicate", "enhancement",
+                  "good first issue", "help wanted", "invalid", "question", "wontfix",
+              ]
+              for name in default_junk:
+                  if name in existing:
+                      encoded = urllib.parse.quote(name, safe="")
+                      code, _ = api("DELETE", f"/labels/{encoded}")
+                      print(f"Pruned default label '{name}' -> HTTP {code}")
+          EOF

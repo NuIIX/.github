@@ -1,0 +1,12 @@
+title = "NuIIX Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist synthetic test fixtures and documentation examples"
+paths = [
+    '''(^|/)tests?/''',
+    '''(^|/)fixtures?/''',
+    '''\.env\.example$''',
+]

@@ -1,0 +1,109 @@
+name: Reusable PR & Branch Compliance Gate
+
+on:
+  workflow_call:
+    inputs:
+      require_linked_issue:
+        description: "Require Closes/Fixes/Resolves/Refs #N in PR body"
+        type: boolean
+        default: true
+      require_issue_in_branch:
+        description: "Require issue-<N>- segment in feature branch names"
+        type: boolean
+        default: false
+      forbid_emojis:
+        description: "Reject Unicode emojis in PR title and body"
+        type: boolean
+        default: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  pr-compliance:
+    name: "Validate Branch, PR Title & Linked Issue"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate PR compliance rules
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_ACTOR: ${{ github.actor }}
+          REQUIRE_LINKED_ISSUE: ${{ inputs.require_linked_issue }}
+          REQUIRE_ISSUE_IN_BRANCH: ${{ inputs.require_issue_in_branch }}
+          FORBID_EMOJIS: ${{ inputs.forbid_emojis }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import sys
+
+          actor = (os.environ.get("PR_ACTOR") or "").strip()
+          head_ref = (os.environ.get("HEAD_REF") or "").strip()
+          pr_title = (os.environ.get("PR_TITLE") or "").strip()
+          pr_body = os.environ.get("PR_BODY") or ""
+
+          if (
+              actor in {"dependabot[bot]", "release-please[bot]", "github-actions[bot]"}
+              or head_ref.startswith(("dependabot/", "release-please"))
+          ):
+              print(f"[PR COMPLIANCE OK] Exempting automated bot PR (actor={actor}, branch={head_ref}).")
+              sys.exit(0)
+
+          errors: list[str] = []
+
+          # 1. Branch name check
+          require_issue_branch = os.environ.get("REQUIRE_ISSUE_IN_BRANCH", "false").lower() == "true"
+          if head_ref:
+              if require_issue_branch:
+                  branch_re = re.compile(
+                      r"^(feat|fix|refactor|perf|test|docs|style|build|ci|chore|hotfix|eval)/issue-\d+-[a-z0-9-]+$"
+                  )
+              else:
+                  branch_re = re.compile(
+                      r"^(feat|fix|refactor|perf|test|docs|style|build|ci|chore|hotfix|eval)/(issue-\d+-)?[a-z0-9-]+$"
+                  )
+              release_re = re.compile(r"^release/v\d+\.\d+\.\d+$")
+              if not (branch_re.match(head_ref) or release_re.match(head_ref)):
+                  errors.append(
+                      f"Branch name '{head_ref}' is non-compliant. Expected '<type>/issue-<N>-<slug>' or '<type>/<slug>'."
+                  )
+
+          # 2. PR title Conventional Commits check
+          cc_re = re.compile(
+              r"^(feat|fix|refactor|perf|test|docs|style|build|ci|chore|revert)(\([a-z0-9][a-z0-9._/-]*\))?!?: [a-z0-9].*$"
+          )
+          if not cc_re.match(pr_title):
+              errors.append(
+                  f"PR title '{pr_title}' must follow Conventional Commits: '<type>(<scope>): <lowercase description>'."
+              )
+          elif pr_title.endswith("."):
+              errors.append("PR title must not end with a trailing period.")
+          elif len(pr_title) > 100:
+              errors.append(f"PR title length ({len(pr_title)}) exceeds 100 characters.")
+
+          # 3. Linked issue check
+          require_issue = os.environ.get("REQUIRE_LINKED_ISSUE", "true").lower() == "true"
+          if require_issue:
+              issue_re = re.compile(r"\b(?:Closes|Fixes|Resolves|Refs)\s+#[1-9][0-9]*\b", re.IGNORECASE)
+              if not issue_re.search(pr_body):
+                  errors.append(
+                      "PR body must reference a GitHub Issue using 'Closes #N', 'Fixes #N', 'Resolves #N', or 'Refs #N'."
+                  )
+
+          # 4. Zero-emoji check
+          forbid_emojis = os.environ.get("FORBID_EMOJIS", "true").lower() == "true"
+          if forbid_emojis:
+              emoji_re = re.compile(r"[\U00010000-\U0010ffff]|[\u2600-\u27bf]|[\u2300-\u23ff]|[\u2b50\u2b55]")
+              if emoji_re.search(pr_title) or emoji_re.search(pr_body):
+                  errors.append("Unicode emojis are prohibited in PR titles and descriptions.")
+
+          if errors:
+              for err in errors:
+                  print(f"[PR COMPLIANCE BLOCKED] {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print("[PR COMPLIANCE OK] Branch, PR title, linked issue, and formatting checks passed.")
+          EOF

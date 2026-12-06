@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Security Policy (Responsible Disclosure)"
+    url: "https://github.com/NuIIX/.github/blob/main/SECURITY.md"
+    about: "Do NOT open public issues for security vulnerabilities. Follow the confidential reporting procedure."
+  - name: "Contributing & Git Workflow"
+    url: "https://github.com/NuIIX/.github/blob/main/CONTRIBUTING.md"
+    about: "Branch naming, Conventional Commits, and Pull Request requirements."

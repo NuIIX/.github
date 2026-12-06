@@ -1,0 +1,60 @@
+name: "Feature Request / Task"
+description: "Propose a new capability, enhancement, or engineering task"
+title: "[FEAT] Brief imperative description"
+labels: ["type: feat", "status: triage"]
+body:
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priority"
+      options:
+        - "priority: critical"
+        - "priority: high"
+        - "priority: medium"
+        - "priority: low"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: size
+    attributes:
+      label: "Estimated Size"
+      options:
+        - "size: XS (1-2 hours)"
+        - "size: S (up to 0.5 day)"
+        - "size: M (1-2 days)"
+        - "size: L (3-5 days)"
+        - "size: XL (epic — split into sub-issues)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: "Goal & Context"
+      description: "What problem does this solve and why is it needed?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: specification
+    attributes:
+      label: "Technical Specification & Contracts"
+      value: |
+        1. Affected modules / layers:
+        2. Public API / interfaces / constraints:
+        3. Edge cases & failure modes:
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: "Acceptance Criteria"
+      value: |
+        - [ ] Implementation adheres to repository architecture and `AGENTS.md` invariants.
+        - [ ] Static checks (linter, formatter, type-checker) pass with exit code 0.
+        - [ ] Unit/integration tests cover new behavior and edge cases.
+        - [ ] Documentation / ADR updated if architectural contracts changed.
+    validations:
+      required: true

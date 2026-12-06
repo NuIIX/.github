@@ -1,0 +1,47 @@
+name: "Bug Report"
+description: "Report a defect, regression, crash, or invariant violation"
+title: "[BUG] Short imperative description"
+labels: ["type: fix", "status: triage"]
+body:
+  - type: dropdown
+    id: severity
+    attributes:
+      label: "Priority / Severity"
+      options:
+        - "priority: critical — Crash, data loss, security leak, or release blocker"
+        - "priority: high — Major functional failure or broken invariant"
+        - "priority: medium — Non-blocking bug with workaround"
+        - "priority: low — Minor or cosmetic issue"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Bug Description"
+      description: "Describe what went wrong and which component or invariant is affected."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Minimal Reproducible Example"
+      value: |
+        1. Environment / version: `...`
+        2. Steps or command: `...`
+        3. Actual result: `...`
+        4. Expected result: `...`
+    validations:
+      required: true
+
+  - type: textarea
+    id: regression_plan
+    attributes:
+      label: "TDD Verification Plan"
+      value: |
+        - [ ] Add a failing regression test reproducing the bug (Red phase)
+        - [ ] Implement the minimal fix (Green phase)
+        - [ ] Verify the full test suite and linters pass with exit code 0
+    validations:
+      required: false

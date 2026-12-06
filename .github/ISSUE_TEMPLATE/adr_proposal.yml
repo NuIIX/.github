@@ -1,0 +1,30 @@
+name: "Architecture Decision Record (ADR Proposal)"
+description: "Propose a significant architectural, algorithmic, or tooling decision"
+title: "[ADR] Decision title in imperative or noun phrase"
+labels: ["type: docs", "status: triage"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: "Context & Problem Statement"
+      description: "What architectural constraint, trade-off, or systemic issue motivates this decision?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: options
+    attributes:
+      label: "Considered Alternatives"
+      value: |
+        - Option A: ...
+        - Option B: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: decision
+    attributes:
+      label: "Proposed Decision & Consequences"
+      description: "Describe the chosen approach, trade-offs, and how compliance can be verified."
+    validations:
+      required: true
