@@ -6,7 +6,7 @@
     1. Generates a repository from one of the 4 NuIIX template repositories.
     2. Configures linear history (squash-only merge), branch auto-deletion, and disables Wiki.
     3. Syncs canonical labels from .github/labels.yml and removes default GitHub starter labels.
-    4. Creates starter milestones (v0.1.0, v0.2.0, v1.0.0).
+    4. Creates starter milestones (v0.1.0, v0.2.0, v1.0.0), staging/production environments, and autolink references.
     5. Optionally clones locally, substitutes <PROJECT_NAME>/<PACKAGE_NAME> placeholders, and pushes.
     6. Applies main branch Ruleset (prevent force-push and branch deletion).
 
@@ -122,12 +122,38 @@ try {
 } catch {
     Write-Warning "Could not update Actions workflow PR permission: $($_.Exception.Message)"
 }
+
+Write-Host "[3b/6] Configuring GitHub Environments & Autolink references..."
 try {
-    Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/actions/permissions/workflow" -Headers $headers -Body @{
-        default_workflow_permissions     = "read"
-        can_approve_pull_request_reviews = $true
-    } | Out-Null
-} catch { }
+    Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/staging" -Headers $headers -Body @{} | Out-Null
+    try {
+        Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/production" -Headers $headers -Body @{ wait_timer = 5 } | Out-Null
+    } catch {
+        Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/production" -Headers $headers -Body @{} | Out-Null
+    }
+} catch {
+    Write-Warning "Could not configure environments: $($_.Exception.Message)"
+}
+
+try {
+    $existingLinks = @{}
+    foreach ($al in (Invoke-GitHubApi -Method "GET" -Path "/repos/$Owner/$Name/autolinks" -Headers $headers)) {
+        $existingLinks[$al.key_prefix] = $true
+    }
+    $desiredLinks = @(
+        @{ key_prefix = "ADR-"; url_template = "https://github.com/$Owner/$Name/search?q=path%3Adocs%2Fadr+<num>&type=code"; is_alphanumeric = $false },
+        @{ key_prefix = "CVE-"; url_template = "https://nvd.nist.gov/vuln/detail/CVE-<num>"; is_alphanumeric = $true },
+        @{ key_prefix = "GHSA-"; url_template = "https://github.com/advisories/GHSA-<num>"; is_alphanumeric = $true },
+        @{ key_prefix = "CWE-"; url_template = "https://cwe.mitre.org/data/definitions/<num>.html"; is_alphanumeric = $false }
+    )
+    foreach ($al in $desiredLinks) {
+        if (-not $existingLinks.ContainsKey($al.key_prefix)) {
+            Invoke-GitHubApi -Method "POST" -Path "/repos/$Owner/$Name/autolinks" -Headers $headers -Body $al | Out-Null
+        }
+    }
+} catch {
+    Write-Warning "Could not configure autolinks: $($_.Exception.Message)"
+}
 
 Write-Host "[4/6] Syncing canonical labels and pruning defaults..."
 $defaultJunk = @("bug", "documentation", "duplicate", "enhancement", "good first issue", "help wanted", "invalid", "question", "wontfix")
