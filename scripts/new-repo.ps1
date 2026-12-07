@@ -26,7 +26,9 @@ param(
     [ValidateSet("private", "public")]
     [string]$Visibility = "private",
 
-    [string]$Owner = "NuIIX",
+    [string]$Owner = "NuIIX-org",
+
+    [string]$TemplateOwner = "NuIIX-org",
 
     [string]$Description = "",
 
@@ -77,7 +79,7 @@ $headers = @{
     "X-GitHub-Api-Version" = "2022-11-28"
 }
 
-Write-Host "[1/6] Generating $Owner/$Name from $Owner/$Template ($Visibility)..."
+Write-Host "[1/6] Generating $Owner/$Name from $TemplateOwner/$Template ($Visibility)..."
 $genBody = @{
     owner                = $Owner
     name                 = $Name
@@ -86,7 +88,7 @@ $genBody = @{
 }
 if ($Description) { $genBody["description"] = $Description }
 
-$repo = Invoke-GitHubApi -Method "POST" -Path "/repos/$Owner/$Template/generate" -Headers $headers -Body $genBody
+$repo = Invoke-GitHubApi -Method "POST" -Path "/repos/$TemplateOwner/$Template/generate" -Headers $headers -Body $genBody
 Write-Host "Created: $($repo.html_url)"
 
 Write-Host "[2/6] Waiting for template initial commit on main..."
