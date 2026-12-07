@@ -104,15 +104,32 @@ for ($i = 0; $i -lt 15; $i++) {
 }
 if (-not $ready) { throw "Timed out waiting for branch 'main' on $Owner/$Name." }
 
-Write-Host "[3/6] Applying repository merge & feature settings..."
-Invoke-GitHubApi -Method "PATCH" -Path "/repos/$Owner/$Name" -Headers $headers -Body @{
+Write-Host "[3/6] Applying repository merge, auto-merge & security settings..."
+$repoPatch = @{
     default_branch         = "main"
     allow_squash_merge     = $true
     allow_merge_commit     = $false
     allow_rebase_merge     = $false
     delete_branch_on_merge = $true
+    allow_auto_merge       = $true
+    allow_update_branch    = $true
     has_wiki               = $false
-} | Out-Null
+}
+if ($Visibility -eq "public") {
+    $repoPatch["homepage"] = "https://github.com/$Owner/$Name/tree/main/docs"
+    $repoPatch["security_and_analysis"] = @{
+        secret_scanning                 = @{ status = "enabled" }
+        secret_scanning_push_protection = @{ status = "enabled" }
+        dependabot_security_updates     = @{ status = "enabled" }
+    }
+}
+Invoke-GitHubApi -Method "PATCH" -Path "/repos/$Owner/$Name" -Headers $headers -Body $repoPatch | Out-Null
+
+try { Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/vulnerability-alerts" -Headers $headers | Out-Null } catch { }
+try { Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/automated-security-fixes" -Headers $headers | Out-Null } catch { }
+if ($Visibility -eq "public") {
+    try { Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/private-vulnerability-reporting" -Headers $headers | Out-Null } catch { }
+}
 
 try {
     Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/actions/permissions/workflow" -Headers $headers -Body @{
@@ -127,7 +144,15 @@ Write-Host "[3b/6] Configuring GitHub Environments & Autolink references..."
 try {
     Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/staging" -Headers $headers -Body @{} | Out-Null
     try {
-        Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/production" -Headers $headers -Body @{ wait_timer = 5 } | Out-Null
+        Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/production" -Headers $headers -Body @{
+            wait_timer               = 5
+            deployment_branch_policy = @{ protected_branches = $false; custom_branch_policies = $true }
+        } | Out-Null
+        foreach ($bp in @(@{ name = "main"; type = "branch" }, @{ name = "v*.*.*"; type = "tag" })) {
+            try {
+                Invoke-GitHubApi -Method "POST" -Path "/repos/$Owner/$Name/environments/production/deployment-branch-policies" -Headers $headers -Body $bp | Out-Null
+            } catch { }
+        }
     } catch {
         Invoke-GitHubApi -Method "PUT" -Path "/repos/$Owner/$Name/environments/production" -Headers $headers -Body @{} | Out-Null
     }
@@ -240,7 +265,7 @@ if (-not $SkipClone) {
             $files = Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.git\\' -and $_.Extension -in @('.md','.toml','.yaml','.yml','.json','.txt','.dart','.py','.cpp','.hpp','.h','') }
             foreach ($f in $files) {
                 $raw = [System.IO.File]::ReadAllText($f.FullName)
-                $updated = $raw.Replace("<PROJECT_NAME>", $Name).Replace("<PACKAGE_NAME>", $pkgSlug).Replace("project_pkg", $pkgSlug).Replace("project_app", $pkgSlug).Replace("project_core", $pkgSlug)
+                $updated = $raw.Replace("<PROJECT_NAME>", $Name).Replace("<PACKAGE_NAME>", $pkgSlug).Replace("project_pkg", $pkgSlug).Replace("project_app", $pkgSlug).Replace("project_core", $pkgSlug).Replace("$TemplateOwner/$Template", "$Owner/$Name")
                 if ($updated -ne $raw) {
                     [System.IO.File]::WriteAllText($f.FullName, $updated, [System.Text.UTF8Encoding]::new($false))
                 }
@@ -263,7 +288,8 @@ Write-Host "[6/6] Configuring main branch ruleset..."
 $rules = @(
     @{ type = "deletion" },
     @{ type = "non_fast_forward" },
-    @{ type = "required_linear_history" }
+    @{ type = "required_linear_history" },
+    @{ type = "required_signatures" }
 )
 if ($RequirePullRequest) {
     $rules += @{
