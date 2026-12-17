@@ -20,7 +20,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9._-]+$')]
     [string]$Name,
 
-    [ValidateSet("template-python-ml", "template-flutter-app", "template-cpp-systems", "template-base-research")]
+    [ValidateSet("template-python-ml", "template-flutter-app", "template-cpp-systems", "template-base-research", "template-rust-flutter")]
     [string]$Template = "template-base-research",
 
     [ValidateSet("private", "public")]
@@ -262,7 +262,7 @@ if (-not $SkipClone) {
             & git remote set-url origin "https://github.com/$Owner/$Name.git"
             $pkgSlug = ($Name.ToLower() -replace '[^a-z0-9]+', '_').Trim('_')
             if (-not $pkgSlug) { $pkgSlug = "app_pkg" }
-            $files = Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.git\\' -and $_.Extension -in @('.md','.toml','.yaml','.yml','.json','.txt','.dart','.py','.cpp','.hpp','.h','') }
+            $files = Get-ChildItem -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.git\\' -and $_.Extension -in @('.md','.toml','.yaml','.yml','.json','.txt','.dart','.py','.cpp','.hpp','.h','.rs','.cmake','.kts','.html','.js','.sh','.ps1','.podspec','') }
             foreach ($f in $files) {
                 $raw = [System.IO.File]::ReadAllText($f.FullName)
                 $updated = $raw.Replace("<PROJECT_NAME>", $Name).Replace("<PACKAGE_NAME>", $pkgSlug).Replace("project_pkg", $pkgSlug).Replace("project_app", $pkgSlug).Replace("project_core", $pkgSlug).Replace("$TemplateOwner/$Template", "$Owner/$Name")
